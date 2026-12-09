@@ -201,7 +201,7 @@
     </div>
 
     <video id="webcam_video" class="hidden-video" playsinline autoplay muted></video>
-    <video id="upload_video" class="hidden-video" playsinline muted></video>
+    <video id="upload_video" class="hidden-video" playsinline muted preload="auto"></video>
     <canvas id="output_canvas" width="1280" height="720"></canvas>
     <div id="countdown_overlay">3</div>
     <div id="play_pause_overlay">⏸️</div>
@@ -225,7 +225,7 @@
   <div class="timeline-panel" id="timeline_panel">
     <div style="width:100%; font-size:12px; color:#00e676; font-weight:bold; margin-bottom:6px;" id="timeline_title">⏱️ 影片時間軸 (逐幀同步分析，消除掉幀高估)</div>
     <div class="timeline-row">
-      <button id="btn_play_toggle" class="btn-step">⏸️</button>
+      <button id="btn_play_toggle" class="btn-step">▶️</button>
       <button id="btn_prev_frame" class="btn-step" title="上一格 (-0.03s)">-</button>
       <input type="range" id="video_slider" min="0" max="100" value="0" step="0.001">
       <button id="btn_next_frame" class="btn-step" title="下一格 (+0.03s)">+</button>
@@ -322,7 +322,6 @@
     let currentState = 'IDLE'; let jumpMode = 'CMJ'; let jumpCount = 0;
     const GRAVITY = 9.81;
 
-    // 逐幀同步分析狀態旗標
     let isStepAnalyzing = false;
 
     let prevFootY = 0; let groundBaselineY = null; let boxBaselineY = null;
@@ -339,7 +338,7 @@
     let tempFlightTime = 0; let tempJumpHeight = 0; let tempContactTime = 0; let tempRSI = 0;         
     let takeoffMaxHipFlexion = 0; let takeoffMaxKneeFlexion = 0; let landingMaxHipFlexion = 0; let landingMaxKneeFlexion = 0;
     let sjCounterMovement = false; 
-    let jumpThreshold = 0.032; // 預設提高至 3.2% 以過濾踮腳推蹬階段
+    let jumpThreshold = 0.032;
 
     thresholdSelect.addEventListener('change', (e) => {
       jumpThreshold = parseFloat(e.target.value) || 0.032;
@@ -404,23 +403,31 @@
       updateSliderProgress();
     }
 
-    // 影片 seeked 完成後執行單幀分析；若處於逐幀自動分析模式，分析完再推進下一幀
+    // 影片資料載入首幀後立即繪製預覽與骨架
+    uploadVideo.addEventListener('loadeddata', async () => {
+      if (!isLiveMode) {
+        canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+        canvasCtx.drawImage(uploadVideo, 0, 0, canvasElement.width, canvasElement.height);
+        await pose.send({ image: uploadVideo });
+      }
+    });
+
+    // 影片 seeked 完成後執行單幀繪製與分析
     uploadVideo.addEventListener('seeked', async () => {
       if (!isLiveMode) {
         videoSlider.value = uploadVideo.currentTime;
         videoTimeDisplay.innerText = uploadVideo.currentTime.toFixed(3) + 's';
         updateSliderProgress();
+        canvasCtx.drawImage(uploadVideo, 0, 0, canvasElement.width, canvasElement.height);
         await pose.send({ image: uploadVideo });
 
         if (isStepAnalyzing) {
           if (currentState === 'IDLE') {
-            // 分析已完成或已重置
             isStepAnalyzing = false;
             btnPlayToggle.innerText = '▶️';
           } else if (uploadVideo.currentTime + FRAME_STEP <= uploadVideo.duration) {
             uploadVideo.currentTime += FRAME_STEP;
           } else {
-            // 播到影片結尾仍未完成完整週期
             isStepAnalyzing = false;
             currentState = 'IDLE';
             actionPhaseText.innerText = '影片結束 (未偵測到完整跳躍)';
@@ -450,10 +457,11 @@
       uploadVideo.currentTime = parseFloat(e.target.value);
       videoTimeDisplay.innerText = uploadVideo.currentTime.toFixed(3) + 's';
       updateSliderProgress();
+      canvasCtx.drawImage(uploadVideo, 0, 0, canvasElement.width, canvasElement.height);
     });
 
-    videoSlider.addEventListener('mouseup', () => { isScrubbing = false; });
-    videoSlider.addEventListener('touchend', () => { isScrubbing = false; });
+    videoSlider.addEventListener('mouseup', () => { isScrubbing = false; pose.send({ image: uploadVideo }); });
+    videoSlider.addEventListener('touchend', () => { isScrubbing = false; pose.send({ image: uploadVideo }); });
 
     function calcManualJump() {
       if (manualTakeoffTime !== null && manualLandingTime !== null) {
@@ -629,7 +637,6 @@
           return;
         }
 
-        // 優先使用腳尖 (31, 32) 的最低點作為地面接觸基準，避免起跳踮腳時腳踝先上升導致提早判定離地
         const leftToeY = (lms[31].visibility || 0) > 0.5 ? lms[31].y : lms[27].y;
         const rightToeY = (lms[32].visibility || 0) > 0.5 ? lms[32].y : lms[28].y;
         const currentFootY = Math.max(leftToeY, rightToeY);
@@ -721,7 +728,6 @@
               if (airborneConfirmFrames >= 2) {
                 playBeep(800, 0.15, 'sine');
                 currentState = 'AIRBORNE'; 
-                // 直接以確認完全離地的當下時間點為起跳點，不回推 FRAME_STEP（消除踮腳階段高估）
                 takeoffTimestamp = nowSec;
                 if (jumpMode === 'DJ') { 
                   tempContactTime = Math.max(0, takeoffTimestamp - contactStartTime); 
@@ -750,7 +756,6 @@
             return;
           }
 
-          // 觸地判定閾值略高於離地閾值 (0.85 倍)，在腳尖剛接觸地面時即精準停止計時
           if (!(currentFootY < (groundBaselineY - jumpThreshold * 0.85))) { 
             const flightTimeSec = currentAirTime;
             if (flightTimeSec > 0.15) {
@@ -860,9 +865,11 @@
       flipCamBtn.style.display = 'none';
       camBtn.style.display = 'inline-block';
       startBtn.innerText = '啟動影片 AI 自動分析';
+      btnPlayToggle.innerText = '▶️';
 
       const fileURL = URL.createObjectURL(file);
       uploadVideo.src = fileURL;
+      uploadVideo.load();
       uploadVideo.onloadedmetadata = () => {
         canvasElement.width = uploadVideo.videoWidth || 1280;
         canvasElement.height = uploadVideo.videoHeight || 720;
@@ -875,8 +882,9 @@
         showTimelineControls();
         resetManualData();
 
-        uploadVideo.currentTime = 0;
-        actionPhaseText.innerText = '影片已載入';
+        // 設為 0.01s 強制手機瀏覽器解碼首幀並觸發 seeked 繪製預覽畫面
+        uploadVideo.currentTime = Math.min(0.01, uploadVideo.duration || 0);
+        actionPhaseText.innerText = '影片已載入 (可拖曳時間軸預覽)';
       };
     });
 
@@ -929,7 +937,6 @@
           }
         }, 1000);
       } else {
-        // 匯入影片模式：啟動「逐幀同步步進分析」，避免播放掉幀造成滯空時間高估
         uploadVideo.pause();
         if (uploadVideo.ended || uploadVideo.currentTime >= uploadVideo.duration - 0.05) {
           uploadVideo.currentTime = 0;
@@ -938,7 +945,6 @@
         isStepAnalyzing = true;
         actionPhaseText.innerText = '逐幀精準分析中...';
         btnPlayToggle.innerText = '⏸️';
-        // 觸發第一次 seeked 啟動逐幀循環
         uploadVideo.currentTime = Math.min(uploadVideo.duration, uploadVideo.currentTime + 0.001);
       }
     });
