@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>高階垂直跳分析 (手機單手優化版)</title>
+  <title>高階垂直跳分析 (基準線強化版)</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
@@ -22,7 +22,6 @@
       overflow-x: hidden; 
     }
     
-    /* 頂部標題與模式切換緊湊化 */
     .header-bar {
       width: 100%;
       max-width: 640px;
@@ -37,7 +36,6 @@
     .mode-tab { flex: 1; padding: 6px 4px; text-align: center; background: transparent; color: #888; font-weight: bold; border: none; cursor: pointer; transition: 0.2s; border-bottom: 2px solid transparent; font-size: 13px; line-height: 1.2; }
     .mode-tab.active { color: #00b0ff; border-bottom: 2px solid #00b0ff; background: #2a2a2a; }
 
-    /* 視訊容器：手機直立時限制高度以留出下方操作空間 */
     .container { 
       position: relative; 
       width: 100%; 
@@ -61,7 +59,6 @@
     .hidden-video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
     canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
     
-    /* 畫面內疊加 HUD 狀態列 (省下垂直空間) */
     .hud-overlay {
       position: absolute;
       top: 6px;
@@ -87,7 +84,6 @@
     #countdown_overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 110px; font-weight: bold; color: white; text-shadow: 0px 0px 20px #ff3d00; display: none; z-index: 10; }
     #play_pause_overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 70px; color: rgba(255,255,255,0.7); display: none; z-index: 10; pointer-events: none;}
 
-    /* 核心操作面板 (緊貼畫面下方，無需捲動即可點擊) */
     .primary-panel, .panel, .timeline-panel { 
       width: 100%; 
       max-width: 640px; 
@@ -105,7 +101,6 @@
     .data-label { font-size: 11px; color: #aaa; }
     .data-value { font-size: 18px; font-weight: bold; color: #00e676; display: block; margin-top: 1px; }
 
-    /* 黃金拇指區：主按鈕與輔助按鈕並排 */
     .action-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -127,7 +122,6 @@
     .btn-upload { background-color: #9c27b0; }
     .btn-cam { background-color: #0288d1; }
 
-    /* 時間軸面板：相機模式下預設隱藏 */
     .timeline-panel { background: #1a1a1a; border: 1px solid #444; display: none; }
     .timeline-row { display: flex; align-items: center; width: 100%; gap: 4px; margin-bottom: 8px; }
     
@@ -168,7 +162,6 @@
     #btn_mark_landing { background: #03a9f4; }
     .manual-result { width: 100%; text-align: center; font-size: 13px; color: #00e676; font-weight: bold; background: #111; padding: 6px; border-radius: 4px; border: 1px dashed #00e676; }
 
-    /* 次要設定與分享面板 (放在下方，不佔用首屏高度) */
     .settings-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
     .settings-group { display: flex; align-items: center; gap: 4px; }
     .settings-group input, .settings-group select { background: #333; color: white; border: 1px solid #555; border-radius: 4px; padding: 5px; font-weight: bold; font-size: 13px; }
@@ -192,7 +185,7 @@
 
   <div class="header-bar">
     <h2>⚡ 垂直跳動力鏈分析</h2>
-    <span style="font-size: 11px; color: #888;">AI 姿勢追蹤</span>
+    <span style="font-size: 11px; color: #888;">AI 基準線強化版</span>
   </div>
 
   <div class="mode-tabs">
@@ -202,7 +195,6 @@
   </div>
   
   <div class="container" id="video_container">
-    <!-- 疊加於畫面頂部的狀態列，不佔用額外垂直高度 -->
     <div class="hud-overlay">
       <div class="hud-badge">髖:<span id="hip_angle" style="color:#00b0ff; font-weight:bold;">0°</span> | 膝:<span id="knee_angle" style="color:#00b0ff; font-weight:bold;">0°</span></div>
       <div class="hud-badge"><span id="action_phase" class="phase-active">啟動中...</span></div>
@@ -215,7 +207,6 @@
     <div id="play_pause_overlay">⏸️</div>
   </div>
 
-  <!-- 核心數據與單手拇指操作區 (首屏直接可見，免往下滑) -->
   <div class="primary-panel">
     <div class="data-row">
       <div class="data-box" id="box_1"><span class="data-label" id="label_1">AI 滯空時間</span><span id="val_1" class="data-value">0.000 s</span></div>
@@ -231,9 +222,8 @@
     </div>
   </div>
 
-  <!-- 時間軸面板 (僅在匯入影片後動態顯示) -->
   <div class="timeline-panel" id="timeline_panel">
-    <div style="width:100%; font-size:12px; color:#00e676; font-weight:bold; margin-bottom:6px;" id="timeline_title">⏱️ 影片時間軸 (支援拖曳與 +/- 逐格微調)</div>
+    <div style="width:100%; font-size:12px; color:#00e676; font-weight:bold; margin-bottom:6px;" id="timeline_title">⏱️ 影片時間軸 (建議先拖曳至起跳前 1 秒站穩處再按開始)</div>
     <div class="timeline-row">
       <button id="btn_play_toggle" class="btn-step">⏸️</button>
       <button id="btn_prev_frame" class="btn-step" title="上一格 (-0.03s)">-</button>
@@ -248,7 +238,6 @@
     <div class="manual-result" id="manual_result">手動驗證區：微調影格並標記起降點</div>
   </div>
 
-  <!-- 次要參數設定與分享區 (往下滑才會看到) -->
   <div class="panel">
     <div class="settings-row">
       <div class="settings-group">
@@ -256,7 +245,15 @@
         <input type="number" id="user_height" value="170"> cm
       </div>
       <div class="settings-group">
-        <span style="color: #00b0ff;">⚙️ 畫質:</span>
+        <span style="color: #00b0ff;">⚙️ 靈敏度:</span>
+        <select id="threshold_select">
+          <option value="0.015">標準 (1.5%)</option>
+          <option value="0.022" selected>抗晃動 (2.2%)</option>
+          <option value="0.030">高容錯 (3.0%)</option>
+        </select>
+      </div>
+      <div class="settings-group">
+        <span style="color: #00b0ff;">畫質:</span>
         <select id="resolution_select">
           <option value="480">480p</option>
           <option value="720" selected>720p</option>
@@ -297,6 +294,7 @@
     const countdownOverlay = document.getElementById('countdown_overlay');
     const userHeightInput = document.getElementById('user_height');
     const resolutionSelect = document.getElementById('resolution_select');
+    const thresholdSelect = document.getElementById('threshold_select');
     
     const hipAngleText = document.getElementById('hip_angle');
     const kneeAngleText = document.getElementById('knee_angle');
@@ -328,10 +326,22 @@
     let takeoffTimestamp = 0; let landingStartTimestamp = 0; let contactStartTime = 0;
     let cmPerNormY = 0; let standingHipY = 0; let peakHipY = 1;         
 
+    // 多幀基準線校準緩衝區與防抖計數器
+    let calibFootSamples = [];
+    let calibHipSamples = [];
+    let calibHeadSamples = [];
+    let airborneConfirmFrames = 0;
+    const CALIB_REQUIRED_FRAMES = 8; // 連續收集 8 幀穩定畫面作為基準
+    const MAX_VALID_FLIGHT_SEC = 1.25; // 物理上限防呆 (1.25秒 ≈ 191cm)
+
     let tempFlightTime = 0; let tempJumpHeight = 0; let tempContactTime = 0; let tempRSI = 0;         
     let takeoffMaxHipFlexion = 0; let takeoffMaxKneeFlexion = 0; let landingMaxHipFlexion = 0; let landingMaxKneeFlexion = 0;
     let sjCounterMovement = false; 
-    let jumpThreshold = 0.015; 
+    let jumpThreshold = 0.022; 
+
+    thresholdSelect.addEventListener('change', (e) => {
+      jumpThreshold = parseFloat(e.target.value) || 0.022;
+    });
 
     let csvDataLog = [];
     let audioCtx;
@@ -345,7 +355,7 @@
     }
 
     const pose = new Pose({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}` });
-    pose.setOptions({ modelComplexity: 1, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    pose.setOptions({ modelComplexity: 1, smoothLandmarks: true, minDetectionConfidence: 0.6, minTrackingConfidence: 0.6 });
 
     function updateSliderProgress() {
       const max = parseFloat(videoSlider.max) || 100;
@@ -492,6 +502,24 @@
       }
     }
 
+    // 繪製地面基準線與標示文字
+    function drawBaseline(ctx, yNorm, color, label) {
+      if (yNorm === null || yNorm === undefined) return;
+      const yPx = yNorm * canvasElement.height;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, yPx);
+      ctx.lineTo(canvasElement.width, yPx);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText(label, 12, Math.max(24, yPx - 8));
+      ctx.restore();
+    }
+
     function generateRecord() {
       let warningTag = ''; let detailHTML = ''; let trueHipHeightCm = 0; let cheatMsg = "無";
 
@@ -566,7 +594,26 @@
       if (results.poseLandmarks) {
         drawBodyOnly(canvasCtx, results.poseLandmarks);
         const lms = results.poseLandmarks;
-        const currentFootY = Math.max(lms[27].y, lms[28].y, lms[31].y, lms[32].y);
+
+        // 檢查雙腳關鍵點可見度 (27,28 腳踝; 31,32 腳尖)，過濾腳部被遮擋或出框的雜訊
+        const footVisibility = Math.max(
+          lms[27].visibility || 0,
+          lms[28].visibility || 0,
+          lms[31].visibility || 0,
+          lms[32].visibility || 0
+        );
+        if (footVisibility < 0.55) {
+          if (currentState !== 'IDLE') {
+            actionPhaseText.innerText = '⚠️ 雙腳未完整入鏡';
+          }
+          canvasCtx.restore();
+          return;
+        }
+
+        // 取腳踝與腳尖的穩定加權低點 (避免單一腳尖亂跳)
+        const leftFootY = Math.max(lms[27].y, lms[31].y);
+        const rightFootY = Math.max(lms[28].y, lms[32].y);
+        const currentFootY = Math.max(leftFootY, rightFootY);
         const currentHipY = (lms[23].y + lms[24].y) / 2;
         
         const avgHipFlexion = (getFlexionAngle(lms[11], lms[23], lms[25]) + getFlexionAngle(lms[12], lms[24], lms[26])) / 2;
@@ -574,58 +621,142 @@
         
         hipAngleText.innerText = avgHipFlexion.toFixed(0) + '°'; kneeAngleText.innerText = avgKneeFlexion.toFixed(0) + '°';
 
-        if (currentState === 'IDLE' || currentState === 'COUNTDOWN') { prevFootY = currentFootY; canvasCtx.restore(); return; }
+        if (currentState === 'IDLE' || currentState === 'COUNTDOWN') { 
+          prevFootY = currentFootY; 
+          canvasCtx.restore(); 
+          return; 
+        }
 
         const nowSec = isLiveMode ? (performance.now() / 1000) : uploadVideo.currentTime;
 
+        // 強化版：多幀穩定收集地面基準線 (避免單幀抖動導致基準線懸空)
         if (currentState === 'CALIBRATING') {
-          if (jumpMode === 'CMJ' || jumpMode === 'SJ') {
-            groundBaselineY = currentFootY; cmPerNormY = (parseFloat(userHeightInput.value) || 170) / (currentFootY - lms[0].y);
-            standingHipY = currentHipY; peakHipY = currentHipY;
-            takeoffMaxHipFlexion = avgHipFlexion; takeoffMaxKneeFlexion = avgKneeFlexion; sjCounterMovement = false;
-            currentState = 'GROUNDED'; actionPhaseText.innerText = jumpMode === 'SJ' ? '維持深蹲，直接起跳!' : '推蹬準備中...';
-          } else if (jumpMode === 'DJ') { boxBaselineY = currentFootY; currentState = 'ON_BOX'; actionPhaseText.innerText = '請從跳箱落下'; }
+          drawBaseline(canvasCtx, currentFootY, '#00b0ff', `地面校準中 (${calibFootSamples.length}/${CALIB_REQUIRED_FRAMES})`);
+
+          // 若相鄰兩幀腳底高度變化過大 (代表人還在走動或跳躍)，清空重算
+          if (calibFootSamples.length > 0) {
+            const lastSample = calibFootSamples[calibFootSamples.length - 1];
+            if (Math.abs(currentFootY - lastSample) > 0.015) {
+              calibFootSamples = [];
+              calibHipSamples = [];
+              calibHeadSamples = [];
+              actionPhaseText.innerText = '請保持站穩以鎖定地面...';
+            }
+          }
+
+          calibFootSamples.push(currentFootY);
+          calibHipSamples.push(currentHipY);
+          calibHeadSamples.push(lms[0].y);
+
+          if (calibFootSamples.length >= CALIB_REQUIRED_FRAMES) {
+            // 去除最高與最低各一筆極端值後取平均
+            const sortedFoot = [...calibFootSamples].sort((a, b) => a - b);
+            const trimmedFoot = sortedFoot.slice(1, -1);
+            const avgFootY = trimmedFoot.reduce((sum, v) => sum + v, 0) / trimmedFoot.length;
+
+            const avgHipY = calibHipSamples.reduce((sum, v) => sum + v, 0) / calibHipSamples.length;
+            const avgHeadY = calibHeadSamples.reduce((sum, v) => sum + v, 0) / calibHeadSamples.length;
+
+            if (jumpMode === 'CMJ' || jumpMode === 'SJ') {
+              groundBaselineY = avgFootY;
+              const bodyPixelHeight = Math.max(0.1, avgFootY - avgHeadY);
+              cmPerNormY = (parseFloat(userHeightInput.value) || 170) / bodyPixelHeight;
+              standingHipY = avgHipY;
+              peakHipY = avgHipY;
+              takeoffMaxHipFlexion = avgHipFlexion;
+              takeoffMaxKneeFlexion = avgKneeFlexion;
+              sjCounterMovement = false;
+              airborneConfirmFrames = 0;
+              currentState = 'GROUNDED';
+              actionPhaseText.innerText = jumpMode === 'SJ' ? '基準已鎖定，請直接起跳!' : '地面已鎖定，請起跳!';
+            } else if (jumpMode === 'DJ') {
+              boxBaselineY = avgFootY;
+              currentState = 'ON_BOX';
+              actionPhaseText.innerText = '跳箱高度已鎖定，請落下';
+            }
+          }
         } 
         else if (currentState === 'ON_BOX') {
+          drawBaseline(canvasCtx, boxBaselineY, '#00b0ff', '跳箱基準線');
           if (currentFootY > boxBaselineY + 0.05) { currentState = 'DROPPING'; actionPhaseText.innerText = '落下中...'; }
         }
         else if (currentState === 'DROPPING') {
-          if (currentFootY <= prevFootY + 0.002) { currentState = 'CONTACT'; groundBaselineY = currentFootY; contactStartTime = nowSec; actionPhaseText.innerText = '觸地緩衝與推蹬!'; }
+          if (currentFootY <= prevFootY + 0.002) { 
+            currentState = 'CONTACT'; 
+            groundBaselineY = currentFootY; 
+            contactStartTime = nowSec; 
+            airborneConfirmFrames = 0;
+            actionPhaseText.innerText = '觸地緩衝與推蹬!'; 
+          }
         }
         else if (currentState === 'GROUNDED' || currentState === 'CONTACT') {
-           if (groundBaselineY) {
-             canvasCtx.beginPath(); canvasCtx.moveTo(0, groundBaselineY * canvasElement.height); canvasCtx.lineTo(canvasElement.width, groundBaselineY * canvasElement.height);
-             canvasCtx.strokeStyle = 'yellow'; canvasCtx.lineWidth = 2; canvasCtx.stroke();
+           drawBaseline(canvasCtx, groundBaselineY, '#ffea00', '地面基準線');
+
+           // 在地面站立時，若腳底微幅下沉 (例如腳跟更貼地)，動態向下微調基準線，防止基準線偏高
+           if (jumpMode !== 'DJ' && currentFootY > groundBaselineY && (currentFootY - groundBaselineY) < 0.015) {
+             groundBaselineY = groundBaselineY * 0.8 + currentFootY * 0.2;
            }
+
            if (jumpMode === 'SJ' && avgKneeFlexion > takeoffMaxKneeFlexion + 5) { sjCounterMovement = true; }
            if (avgHipFlexion > takeoffMaxHipFlexion) takeoffMaxHipFlexion = avgHipFlexion; 
            if (avgKneeFlexion > takeoffMaxKneeFlexion) takeoffMaxKneeFlexion = avgKneeFlexion;
 
            if (currentFootY < (groundBaselineY - jumpThreshold)) {
-              playBeep(800, 0.15, 'sine');
-              currentState = 'AIRBORNE'; takeoffTimestamp = nowSec;
-              if (jumpMode === 'DJ') { tempContactTime = Math.max(0, takeoffTimestamp - contactStartTime); document.getElementById('val_1').innerText = tempContactTime.toFixed(3) + ' s'; }
-              actionPhaseText.innerText = '滯空 (Flight)'; landingMaxHipFlexion = 0; landingMaxKneeFlexion = 0; peakHipY = currentHipY;
+              airborneConfirmFrames++;
+              // 連續 2 幀高於離地閾值才確認起跳，消除單幀雜訊誤觸發
+              if (airborneConfirmFrames >= 2) {
+                playBeep(800, 0.15, 'sine');
+                currentState = 'AIRBORNE'; 
+                // 回推 1 幀時間作為精準起跳點
+                takeoffTimestamp = Math.max(0, nowSec - FRAME_STEP);
+                if (jumpMode === 'DJ') { 
+                  tempContactTime = Math.max(0, takeoffTimestamp - contactStartTime); 
+                  document.getElementById('val_1').innerText = tempContactTime.toFixed(3) + ' s'; 
+                }
+                actionPhaseText.innerText = '滯空 (Flight)'; 
+                landingMaxHipFlexion = 0; 
+                landingMaxKneeFlexion = 0; 
+                peakHipY = currentHipY;
+              }
+           } else {
+              airborneConfirmFrames = 0;
            }
         }
         else if (currentState === 'AIRBORNE') {
+          drawBaseline(canvasCtx, groundBaselineY, '#ff3d00', '滯空中 (等待觸地)');
           if (currentHipY < peakHipY) { peakHipY = currentHipY; }
+
+          const currentAirTime = Math.max(0, nowSec - takeoffTimestamp);
+          // 物理極限防呆：若滯空超過 1.25 秒 (約 191cm) 仍未偵測到觸地，代表基準線跑掉或人已離開畫面
+          if (currentAirTime > MAX_VALID_FLIGHT_SEC) {
+            currentState = 'IDLE';
+            actionPhaseText.innerText = '⚠️ 基準線偏移/超時，請重測';
+            resetButtons();
+            canvasCtx.restore();
+            return;
+          }
+
           if (!(currentFootY < (groundBaselineY - jumpThreshold))) { 
-            const flightTimeSec = Math.max(0, nowSec - takeoffTimestamp);
+            const flightTimeSec = currentAirTime;
             if (flightTimeSec > 0.15) {
               playBeep(600, 0.1, 'square'); setTimeout(() => playBeep(600, 0.15, 'square'), 120);
               tempFlightTime = flightTimeSec; tempJumpHeight = (1 / 8) * GRAVITY * Math.pow(flightTimeSec, 2) * 100;
               if (jumpMode === 'DJ') { tempRSI = tempJumpHeight / (tempContactTime * 100); document.getElementById('val_2').innerText = tempJumpHeight.toFixed(1) + ' cm'; document.getElementById('val_3').innerText = tempRSI.toFixed(2); } 
               else { document.getElementById('val_1').innerText = tempFlightTime.toFixed(3) + ' s'; document.getElementById('val_2').innerText = tempJumpHeight.toFixed(1) + ' cm'; }
               currentState = 'LANDING'; landingStartTimestamp = nowSec; actionPhaseText.innerText = '落地緩衝中...';
-            } else { currentState = 'IDLE'; actionPhaseText.innerText = '測量失敗 (滯空過短)'; resetButtons(); }
+            } else { 
+              currentState = 'IDLE'; 
+              actionPhaseText.innerText = '測量失敗 (滯空過短)'; 
+              resetButtons(); 
+            }
           }
         }
         else if (currentState === 'LANDING') {
+          drawBaseline(canvasCtx, groundBaselineY, '#00e676', '已觸地');
           if (avgHipFlexion > landingMaxHipFlexion) landingMaxHipFlexion = avgHipFlexion;
           if (avgKneeFlexion > landingMaxKneeFlexion) landingMaxKneeFlexion = avgKneeFlexion;
           
-          if (nowSec - landingStartTimestamp >= 0.6) {
+          if (nowSec - landingStartTimestamp >= 0.5) {
             generateRecord();
             currentState = 'IDLE';
             actionPhaseText.innerText = '測量完成！';
@@ -752,6 +883,12 @@
       flipCamBtn.disabled = true;
       resolutionSelect.disabled = true;
 
+      // 重置校準緩衝區
+      calibFootSamples = [];
+      calibHipSamples = [];
+      calibHeadSamples = [];
+      airborneConfirmFrames = 0;
+
       if (isLiveMode) {
         currentState = 'COUNTDOWN';
         let count = 3;
@@ -770,7 +907,7 @@
             countdownOverlay.style.display = 'none';
             playBeep(880, 0.3);
             currentState = 'CALIBRATING';
-            actionPhaseText.innerText = '基準校正中...';
+            actionPhaseText.innerText = '地面校準中...';
           }
         }, 1000);
       } else {
@@ -778,7 +915,7 @@
           uploadVideo.currentTime = 0;
         }
         currentState = 'CALIBRATING';
-        actionPhaseText.innerText = '分析影片中...';
+        actionPhaseText.innerText = '地面校準中 (請保持站穩)...';
         uploadVideo.play();
         btnPlayToggle.innerText = '⏸️';
         requestAnimationFrame(processVideoLoop);
