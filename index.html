@@ -223,7 +223,7 @@
   </div>
 
   <div class="timeline-panel" id="timeline_panel">
-    <div style="width:100%; font-size:12px; color:#00e676; font-weight:bold; margin-bottom:6px;" id="timeline_title">⏱️ 影片時間軸 (逐幀同步分析，消除掉幀高估)</div>
+    <div style="width:100%; font-size:12px; color:#00e676; font-weight:bold; margin-bottom:6px;" id="timeline_title">⏱️ 影片時間軸 (逐幀同步分析，可重複從頭分析)</div>
     <div class="timeline-row">
       <button id="btn_play_toggle" class="btn-step">▶️</button>
       <button id="btn_prev_frame" class="btn-step" title="上一格 (-0.03s)">-</button>
@@ -403,7 +403,6 @@
       updateSliderProgress();
     }
 
-    // 影片資料載入首幀後立即繪製預覽與骨架
     uploadVideo.addEventListener('loadeddata', async () => {
       if (!isLiveMode) {
         canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
@@ -412,7 +411,6 @@
       }
     });
 
-    // 影片 seeked 完成後執行單幀繪製與分析
     uploadVideo.addEventListener('seeked', async () => {
       if (!isLiveMode) {
         videoSlider.value = uploadVideo.currentTime;
@@ -507,7 +505,7 @@
         if (currentState !== 'IDLE') return;
         document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
         tab.classList.add('active'); jumpMode = tab.dataset.mode;
-        startBtn.innerText = isLiveMode ? `啟動 AI ${jumpMode} 測量` : `啟動影片 AI 自動分析`;
+        startBtn.innerText = isLiveMode ? `啟動 AI ${jumpMode} 測量` : `從頭啟動影片 AI 自動分析`;
         if(jumpMode === 'DJ') { document.getElementById('label_1').innerText = '觸地時間(GCT)'; document.getElementById('box_3').style.display = 'block'; } 
         else { document.getElementById('label_1').innerText = 'AI 滯空時間'; document.getElementById('box_3').style.display = 'none'; }
         document.getElementById('val_1').innerText = '0.000 s'; document.getElementById('val_2').innerText = '0.0 cm'; document.getElementById('val_3').innerText = '0.00';
@@ -794,7 +792,7 @@
       startBtn.disabled = false;
       uploadBtn.disabled = false;
       resolutionSelect.disabled = false;
-      startBtn.innerText = isLiveMode ? `啟動 AI ${jumpMode} 測量` : `啟動影片 AI 自動分析`;
+      startBtn.innerText = isLiveMode ? `啟動 AI ${jumpMode} 測量` : `從頭啟動影片 AI 自動分析`;
       if (isLiveMode) flipCamBtn.disabled = false;
     }
 
@@ -864,7 +862,7 @@
       canvasElement.style.transform = 'scaleX(1)';
       flipCamBtn.style.display = 'none';
       camBtn.style.display = 'inline-block';
-      startBtn.innerText = '啟動影片 AI 自動分析';
+      startBtn.innerText = '從頭啟動影片 AI 自動分析';
       btnPlayToggle.innerText = '▶️';
 
       const fileURL = URL.createObjectURL(file);
@@ -882,7 +880,6 @@
         showTimelineControls();
         resetManualData();
 
-        // 設為 0.01s 強制手機瀏覽器解碼首幀並觸發 seeked 繪製預覽畫面
         uploadVideo.currentTime = Math.min(0.01, uploadVideo.duration || 0);
         actionPhaseText.innerText = '影片已載入 (可拖曳時間軸預覽)';
       };
@@ -910,9 +907,12 @@
       flipCamBtn.disabled = true;
       resolutionSelect.disabled = true;
 
+      // 每次啟動都完整重置校準緩衝區與基準線
       calibFootSamples = [];
       calibHipSamples = [];
       calibHeadSamples = [];
+      groundBaselineY = null;
+      boxBaselineY = null;
       airborneConfirmFrames = 0;
 
       if (isLiveMode) {
@@ -937,15 +937,21 @@
           }
         }, 1000);
       } else {
+        // 匯入影片模式：每次點擊啟動都強制回到影片最開頭 (0.001s) 並重新逐幀分析
         uploadVideo.pause();
-        if (uploadVideo.ended || uploadVideo.currentTime >= uploadVideo.duration - 0.05) {
-          uploadVideo.currentTime = 0;
-        }
         currentState = 'CALIBRATING';
         isStepAnalyzing = true;
-        actionPhaseText.innerText = '逐幀精準分析中...';
+        actionPhaseText.innerText = '從頭逐幀精準分析中...';
         btnPlayToggle.innerText = '⏸️';
-        uploadVideo.currentTime = Math.min(uploadVideo.duration, uploadVideo.currentTime + 0.001);
+
+        // 若目前時間恰好在 0.001s，先偏移到 0 再跳回 0.001s，確保必定觸發 seeked 事件
+        const startPos = Math.min(0.001, uploadVideo.duration || 0);
+        if (Math.abs(uploadVideo.currentTime - startPos) < 0.0005) {
+          uploadVideo.currentTime = 0;
+          setTimeout(() => { uploadVideo.currentTime = startPos; }, 20);
+        } else {
+          uploadVideo.currentTime = startPos;
+        }
       }
     });
 
