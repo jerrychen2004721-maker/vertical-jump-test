@@ -3,36 +3,134 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>高階垂直跳分析 (時間軸視覺強化版)</title>
+  <title>高階垂直跳分析 (手機單手優化版)</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
   
   <style>
     * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background-color: #121212; color: #ffffff; margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; overflow-x: hidden; }
-    h2 { margin-top: 10px; margin-bottom: 5px; text-align: center; font-size: 20px; color: #00e676;}
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; 
+      background-color: #121212; 
+      color: #ffffff; 
+      margin: 0; 
+      padding: 6px 8px; 
+      display: flex; 
+      flex-direction: column; 
+      align-items: center; 
+      overflow-x: hidden; 
+    }
     
-    .mode-tabs { display: flex; width: 100%; max-width: 640px; margin-top: 5px; margin-bottom: 5px; background: #1e1e1e; border-radius: 8px; overflow: hidden; }
-    .mode-tab { flex: 1; padding: 10px 5px; text-align: center; background: transparent; color: #777; font-weight: bold; border: none; cursor: pointer; transition: 0.2s; border-bottom: 3px solid transparent; font-size: 15px; }
-    .mode-tab.active { color: #00b0ff; border-bottom: 3px solid #00b0ff; background: #2a2a2a; }
+    /* 頂部標題與模式切換緊湊化 */
+    .header-bar {
+      width: 100%;
+      max-width: 640px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    h2 { margin: 0; font-size: 16px; color: #00e676; }
+    
+    .mode-tabs { display: flex; width: 100%; max-width: 640px; margin-bottom: 6px; background: #1e1e1e; border-radius: 6px; overflow: hidden; }
+    .mode-tab { flex: 1; padding: 6px 4px; text-align: center; background: transparent; color: #888; font-weight: bold; border: none; cursor: pointer; transition: 0.2s; border-bottom: 2px solid transparent; font-size: 13px; line-height: 1.2; }
+    .mode-tab.active { color: #00b0ff; border-bottom: 2px solid #00b0ff; background: #2a2a2a; }
 
-    .container { position: relative; width: 100%; max-width: 640px; aspect-ratio: 16 / 9; border: 2px solid #333; border-radius: 8px; overflow: hidden; background-color: #000; transition: aspect-ratio 0.3s ease; cursor: pointer; }
+    /* 視訊容器：手機直立時限制高度以留出下方操作空間 */
+    .container { 
+      position: relative; 
+      width: 100%; 
+      max-width: 640px; 
+      aspect-ratio: 16 / 9; 
+      max-height: 45vh; 
+      border: 2px solid #333; 
+      border-radius: 8px; 
+      overflow: hidden; 
+      background-color: #000; 
+      transition: aspect-ratio 0.3s ease; 
+      cursor: pointer; 
+    }
+    @media (orientation: portrait) {
+      .container {
+        aspect-ratio: 4 / 3;
+        max-height: 44vh;
+      }
+    }
+
     .hidden-video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
     canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
     
-    #countdown_overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 120px; font-weight: bold; color: white; text-shadow: 0px 0px 20px #ff3d00; display: none; z-index: 10; }
-    #play_pause_overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 80px; color: rgba(255,255,255,0.7); display: none; z-index: 10; pointer-events: none;}
+    /* 畫面內疊加 HUD 狀態列 (省下垂直空間) */
+    .hud-overlay {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 5;
+      gap: 4px;
+    }
+    .hud-badge {
+      background: rgba(18, 18, 18, 0.78);
+      backdrop-filter: blur(4px);
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .phase-active { color: #ff9100; font-weight: bold; }
 
-    .panel, .phase-panel, .timeline-panel { width: 100%; max-width: 640px; background: #1e1e1e; padding: 12px; margin-top: 8px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; }
-    .phase-panel { background: #2a2a2a; gap: 8px; font-size: 14px; flex-direction: row; justify-content: space-around; flex-wrap: wrap;}
-    .phase-active { color: #ff9100; font-weight: bold; font-size: 16px; }
+    #countdown_overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 110px; font-weight: bold; color: white; text-shadow: 0px 0px 20px #ff3d00; display: none; z-index: 10; }
+    #play_pause_overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 70px; color: rgba(255,255,255,0.7); display: none; z-index: 10; pointer-events: none;}
 
-    /* 時間軸與精簡微調控制面板 */
-    .timeline-panel { background: #1a1a1a; border: 1px solid #444; display: flex; transition: opacity 0.3s ease; }
-    .timeline-row { display: flex; align-items: center; width: 100%; gap: 4px; margin-bottom: 10px; }
+    /* 核心操作面板 (緊貼畫面下方，無需捲動即可點擊) */
+    .primary-panel, .panel, .timeline-panel { 
+      width: 100%; 
+      max-width: 640px; 
+      background: #1e1e1e; 
+      padding: 8px 10px; 
+      margin-top: 6px; 
+      border-radius: 8px; 
+      display: flex; 
+      flex-direction: column; 
+      align-items: center; 
+    }
+
+    .data-row { display: flex; width: 100%; justify-content: space-around; margin-bottom: 8px; background: #141414; padding: 6px 4px; border-radius: 6px; }
+    .data-box { text-align: center; flex: 1; }
+    .data-label { font-size: 11px; color: #aaa; }
+    .data-value { font-size: 18px; font-weight: bold; color: #00e676; display: block; margin-top: 1px; }
+
+    /* 黃金拇指區：主按鈕與輔助按鈕並排 */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      width: 100%;
+    }
+    button { background-color: #2979ff; color: white; border: none; padding: 10px 6px; font-size: 13px; border-radius: 6px; cursor: pointer; transition: 0.2s; font-weight: bold; }
+    button:disabled { background-color: #444; color: #888; cursor: not-allowed; }
     
-    /* 強化時間軸視覺與滑桿粗細 */
+    .btn-ready { 
+      grid-column: 1 / -1; 
+      background-color: #ff3d00; 
+      font-size: 17px; 
+      padding: 13px 10px; 
+      box-shadow: 0 3px 10px rgba(255, 61, 0, 0.35);
+    }
+    .btn-ready:hover:not(:disabled) { background-color: #dd3600; }
+    .btn-flip { background-color: #f39c12; color: #111; }
+    .btn-upload { background-color: #9c27b0; }
+    .btn-cam { background-color: #0288d1; }
+
+    /* 時間軸面板：相機模式下預設隱藏 */
+    .timeline-panel { background: #1a1a1a; border: 1px solid #444; display: none; }
+    .timeline-row { display: flex; align-items: center; width: 100%; gap: 4px; margin-bottom: 8px; }
+    
     #video_slider { 
       -webkit-appearance: none;
       appearance: none;
@@ -62,67 +160,54 @@
       border: 2px solid #ffffff;
       cursor: pointer;
     }
-    #video_slider:disabled { opacity: 0.3; cursor: not-allowed; }
     
-    .time-display { font-family: monospace; font-size: 13px; color: #00e676; min-width: 50px; text-align: right; font-weight: bold; }
-    
-    /* 極致精簡的微調與播放按鈕 */
-    .btn-step { flex: 0 0 auto; min-width: 28px; padding: 6px 6px; font-size: 13px; background-color: #37474f; color: #fff; border-radius: 4px; border: 1px solid #546e7a; line-height: 1; }
-    .btn-step:hover:not(:disabled) { background-color: #455a64; }
-    .btn-step:active:not(:disabled) { background-color: #00b0ff; color: #000; }
-
-    .btn-manual { flex: 1; padding: 10px 8px; font-size: 13px; font-weight: bold; border: none; border-radius: 4px; cursor: pointer; color: white; transition: 0.2s;}
-    .btn-manual:disabled { background: #555 !important; color: #888; cursor: not-allowed; }
+    .time-display { font-family: monospace; font-size: 12px; color: #00e676; min-width: 48px; text-align: right; font-weight: bold; }
+    .btn-step { flex: 0 0 auto; min-width: 30px; padding: 6px; font-size: 13px; background-color: #37474f; color: #fff; border-radius: 4px; border: 1px solid #546e7a; line-height: 1; }
+    .btn-manual { flex: 1; padding: 8px 6px; font-size: 12px; font-weight: bold; border: none; border-radius: 4px; cursor: pointer; color: white; }
     #btn_mark_takeoff { background: #ff9800; }
-    #btn_mark_takeoff:hover:not(:disabled) { background: #e68a00; }
     #btn_mark_landing { background: #03a9f4; }
-    #btn_mark_landing:hover:not(:disabled) { background: #0288d1; }
-    .manual-result { width: 100%; text-align: center; margin-top: 4px; font-size: 15px; color: #00e676; font-weight: bold; background: #111; padding: 8px; border-radius: 4px; border: 1px dashed #00e676;}
+    .manual-result { width: 100%; text-align: center; font-size: 13px; color: #00e676; font-weight: bold; background: #111; padding: 6px; border-radius: 4px; border: 1px dashed #00e676; }
 
-    .settings-row { width: 100%; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #444; font-size: 14px; }
-    .settings-group { display: flex; align-items: center; gap: 5px; }
-    .settings-group input, .settings-group select { background: #333; color: white; border: 1px solid #555; border-radius: 4px; padding: 6px; font-weight: bold; font-size: 14px; }
-    .settings-group input { width: 65px; text-align: center; }
+    /* 次要設定與分享面板 (放在下方，不佔用首屏高度) */
+    .settings-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+    .settings-group { display: flex; align-items: center; gap: 4px; }
+    .settings-group input, .settings-group select { background: #333; color: white; border: 1px solid #555; border-radius: 4px; padding: 5px; font-weight: bold; font-size: 13px; }
+    .settings-group input { width: 55px; text-align: center; }
 
-    .data-row { display: flex; width: 100%; justify-content: space-around; margin-bottom: 15px; }
-    .data-box { text-align: center; flex: 1; }
-    .data-label { font-size: 13px; color: #bbb; }
-    .data-value { font-size: 20px; font-weight: bold; color: #00e676; display: block; margin-top: 3px;}
+    .share-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; margin-top: 8px; }
+    .btn-line-text { background-color: #06C755; font-size: 13px; padding: 10px 6px; }
+    .btn-export { background-color: #4CAF50; font-size: 13px; padding: 10px 6px; }
     
-    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: 100%; }
-    button { background-color: #2979ff; color: white; border: none; padding: 12px 8px; font-size: 14px; border-radius: 5px; cursor: pointer; transition: 0.2s; font-weight: bold; flex: 1 1 calc(50% - 8px); min-width: 120px; }
-    button:disabled { background-color: #555; cursor: not-allowed; }
-    
-    .btn-flip { background-color: #f39c12; flex: 1 1 100%; font-size: 16px; padding: 12px; margin-bottom: 5px;}
-    .btn-ready { background-color: #ff3d00; flex: 1 1 100%; font-size: 18px; padding: 15px 10px; }
-    .btn-ready:hover { background-color: #dd3600; }
-    
-    .btn-line-text { background-color: #06C755; flex: 1 1 100%; font-size: 16px; padding: 12px; margin-top: 5px; }
-    .btn-line-text:hover { background-color: #05a044; }
-    .btn-export { background-color: #4CAF50; flex: 1 1 100%; font-size: 16px; padding: 12px; margin-top: 5px;}
-    .btn-export:hover { background-color: #45a049; }
-    
-    .history-panel { align-items: flex-start; }
-    .history-panel h3 { margin: 0 0 10px 0; color: #00b0ff; width: 100%; font-size: 16px;}
-    #history_list { list-style: none; padding: 0; margin: 0; width: 100%; max-height: 250px; overflow-y: auto;}
-    #history_list li { background: #2a2a2a; margin-bottom: 8px; padding: 10px; border-radius: 5px; display: flex; flex-direction: column; border-left: 4px solid #00e676; }
-    .record-header { display: flex; justify-content: space-between; align-items: center; font-size: 15px; margin-bottom: 5px; flex-wrap: wrap; gap: 5px;}
-    .record-details { font-size: 13px; color: #aaa; line-height: 1.5;}
+    .history-panel { align-items: flex-start; margin-bottom: 20px; }
+    .history-panel h3 { margin: 0 0 8px 0; color: #00b0ff; width: 100%; font-size: 14px; }
+    #history_list { list-style: none; padding: 0; margin: 0; width: 100%; max-height: 220px; overflow-y: auto; }
+    #history_list li { background: #2a2a2a; margin-bottom: 6px; padding: 8px; border-radius: 5px; display: flex; flex-direction: column; border-left: 4px solid #00e676; }
+    .record-header { display: flex; justify-content: space-between; align-items: center; font-size: 14px; margin-bottom: 4px; flex-wrap: wrap; gap: 4px; }
+    .record-details { font-size: 12px; color: #aaa; line-height: 1.4; }
     .history-value { color: #00e676; font-weight: bold; }
-    .cheat-warning { background: #ff1744; color: white; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin-left: 5px; font-weight: bold; }
+    .cheat-warning { background: #ff1744; color: white; padding: 2px 5px; border-radius: 4px; font-size: 10px; margin-left: 4px; font-weight: bold; }
   </style>
 </head>
 <body>
 
-  <h2>高階垂直跳動力鏈分析系統</h2>
+  <div class="header-bar">
+    <h2>⚡ 垂直跳動力鏈分析</h2>
+    <span style="font-size: 11px; color: #888;">AI 姿勢追蹤</span>
+  </div>
 
   <div class="mode-tabs">
-    <button class="mode-tab active" data-mode="CMJ">CMJ<br><span style="font-size:12px;font-weight:normal;">反向跳</span></button>
-    <button class="mode-tab" data-mode="SJ">SJ<br><span style="font-size:12px;font-weight:normal;">蹲踞跳</span></button>
-    <button class="mode-tab" data-mode="DJ">DJ<br><span style="font-size:12px;font-weight:normal;">落下跳</span></button>
+    <button class="mode-tab active" data-mode="CMJ">CMJ<br><span style="font-size:11px;font-weight:normal;">反向跳</span></button>
+    <button class="mode-tab" data-mode="SJ">SJ<br><span style="font-size:11px;font-weight:normal;">蹲踞跳</span></button>
+    <button class="mode-tab" data-mode="DJ">DJ<br><span style="font-size:11px;font-weight:normal;">落下跳</span></button>
   </div>
   
   <div class="container" id="video_container">
+    <!-- 疊加於畫面頂部的狀態列，不佔用額外垂直高度 -->
+    <div class="hud-overlay">
+      <div class="hud-badge">髖:<span id="hip_angle" style="color:#00b0ff; font-weight:bold;">0°</span> | 膝:<span id="knee_angle" style="color:#00b0ff; font-weight:bold;">0°</span></div>
+      <div class="hud-badge"><span id="action_phase" class="phase-active">啟動中...</span></div>
+    </div>
+
     <video id="webcam_video" class="hidden-video" playsinline autoplay muted></video>
     <video id="upload_video" class="hidden-video" playsinline muted></video>
     <canvas id="output_canvas" width="1280" height="720"></canvas>
@@ -130,28 +215,40 @@
     <div id="play_pause_overlay">⏸️</div>
   </div>
 
-  <!-- 視覺強化版時間軸與精簡微調按鈕 -->
+  <!-- 核心數據與單手拇指操作區 (首屏直接可見，免往下滑) -->
+  <div class="primary-panel">
+    <div class="data-row">
+      <div class="data-box" id="box_1"><span class="data-label" id="label_1">AI 滯空時間</span><span id="val_1" class="data-value">0.000 s</span></div>
+      <div class="data-box" id="box_2"><span class="data-label" id="label_2">AI 預估高度</span><span id="val_2" class="data-value">0.0 cm</span></div>
+      <div class="data-box" id="box_3" style="display:none;"><span class="data-label" id="label_3">RSI 指數</span><span id="val_3" class="data-value">0.00</span></div>
+    </div>
+    
+    <div class="action-grid">
+      <button id="start_btn" class="btn-ready">啟動 AI CMJ 測量</button>
+      <button id="flip_cam_btn" class="btn-flip">🔄 切換鏡頭</button>
+      <button id="cam_btn" class="btn-cam" style="display:none;">📷 返回相機</button>
+      <button id="upload_btn" class="btn-upload">📂 匯入影片</button>
+    </div>
+  </div>
+
+  <!-- 時間軸面板 (僅在匯入影片後動態顯示) -->
   <div class="timeline-panel" id="timeline_panel">
-    <div style="width:100%; font-size:14px; color:#ff9800; font-weight:bold; margin-bottom:8px;" id="timeline_title">⏱️ 影片時間軸 (請先匯入影片以解鎖)</div>
+    <div style="width:100%; font-size:12px; color:#00e676; font-weight:bold; margin-bottom:6px;" id="timeline_title">⏱️ 影片時間軸 (支援拖曳與 +/- 逐格微調)</div>
     <div class="timeline-row">
-      <button id="btn_play_toggle" class="btn-step" disabled>⏸️</button>
-      <button id="btn_prev_frame" class="btn-step" disabled title="上一格 (-0.03s)">-</button>
-      <input type="range" id="video_slider" min="0" max="100" value="0" step="0.001" disabled>
-      <button id="btn_next_frame" class="btn-step" disabled title="下一格 (+0.03s)">+</button>
+      <button id="btn_play_toggle" class="btn-step">⏸️</button>
+      <button id="btn_prev_frame" class="btn-step" title="上一格 (-0.03s)">-</button>
+      <input type="range" id="video_slider" min="0" max="100" value="0" step="0.001">
+      <button id="btn_next_frame" class="btn-step" title="下一格 (+0.03s)">+</button>
       <span class="time-display" id="video_time_display">0.000s</span>
     </div>
-    <div class="timeline-row" style="gap:8px;">
-      <button id="btn_mark_takeoff" class="btn-manual" disabled>📍 標記離地 (--)</button>
-      <button id="btn_mark_landing" class="btn-manual" disabled>📍 標記觸地 (--)</button>
+    <div class="timeline-row" style="gap:6px; margin-bottom: 6px;">
+      <button id="btn_mark_takeoff" class="btn-manual">📍 標記離地 (--)</button>
+      <button id="btn_mark_landing" class="btn-manual">📍 標記觸地 (--)</button>
     </div>
-    <div class="manual-result" id="manual_result">手動驗證區：需匯入影片並標記</div>
+    <div class="manual-result" id="manual_result">手動驗證區：微調影格並標記起降點</div>
   </div>
 
-  <div class="phase-panel">
-    <div>髖:<span id="hip_angle" style="color:#00b0ff; font-weight:bold;">0°</span> | 膝:<span id="knee_angle" style="color:#00b0ff; font-weight:bold;">0°</span></div>
-    <div>階段: <span id="action_phase" class="phase-active">啟動中...</span></div>
-  </div>
-
+  <!-- 次要參數設定與分享區 (往下滑才會看到) -->
   <div class="panel">
     <div class="settings-row">
       <div class="settings-group">
@@ -168,22 +265,9 @@
       </div>
     </div>
 
-    <button id="flip_cam_btn" class="btn-flip">🔄 切換前後鏡頭</button>
-
-    <div class="data-row">
-      <div class="data-box" id="box_1"><span class="data-label" id="label_1">AI 滯空時間</span><span id="val_1" class="data-value">0.000 s</span></div>
-      <div class="data-box" id="box_2"><span class="data-label" id="label_2">AI 預估高度</span><span id="val_2" class="data-value">0.0 cm</span></div>
-      <div class="data-box" id="box_3" style="display:none;"><span class="data-label" id="label_3">RSI 指數</span><span id="val_3" class="data-value">0.00</span></div>
-    </div>
-    
-    <div class="btn-group">
-      <input type="file" id="file_input" accept="video/*" style="display: none;">
-      <button id="cam_btn" class="btn-cam" style="display:none;">返回相機</button>
-      <button id="upload_btn" style="background-color: #9c27b0;">匯入影片</button>
-      <button id="start_btn" class="btn-ready">啟動 AI 自動測量</button>
-      
-      <button id="share_text_btn" class="btn-line-text">💬 純文字分享成績至 LINE</button>
-      <button id="export_btn" class="btn-export">📊 匯出 / 分享 CSV 報表</button>
+    <div class="share-grid">
+      <button id="share_text_btn" class="btn-line-text">💬 分享成績至 LINE</button>
+      <button id="export_btn" class="btn-export">📊 匯出 CSV 報表</button>
     </div>
   </div>
 
@@ -204,7 +288,12 @@
     const uploadBtn = document.getElementById('upload_btn');
     const camBtn = document.getElementById('cam_btn');
     const flipCamBtn = document.getElementById('flip_cam_btn');
-    const fileInput = document.getElementById('file_input');
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'video/*';
+    fileInput.style.display = 'none';
+    document.body.appendChild(fileInput);
+
     const countdownOverlay = document.getElementById('countdown_overlay');
     const userHeightInput = document.getElementById('user_height');
     const resolutionSelect = document.getElementById('resolution_select');
@@ -218,7 +307,6 @@
     const exportBtn = document.getElementById('export_btn');
 
     const timelinePanel = document.getElementById('timeline_panel');
-    const timelineTitle = document.getElementById('timeline_title');
     const videoSlider = document.getElementById('video_slider');
     const videoTimeDisplay = document.getElementById('video_time_display');
     const btnPlayToggle = document.getElementById('btn_play_toggle');
@@ -227,6 +315,7 @@
     const btnMarkTakeoff = document.getElementById('btn_mark_takeoff');
     const btnMarkLanding = document.getElementById('btn_mark_landing');
     const manualResultDisplay = document.getElementById('manual_result');
+    
     let manualTakeoffTime = null; let manualLandingTime = null; let isScrubbing = false;
     const FRAME_STEP = 1 / 30;
     
@@ -265,24 +354,13 @@
       videoSlider.style.background = `linear-gradient(to right, #00b0ff ${pct}%, #444 ${pct}%)`;
     }
 
-    function enableManualControls() {
-      timelinePanel.style.opacity = '1';
-      videoSlider.disabled = false; btnPlayToggle.disabled = false;
-      btnPrevFrame.disabled = false; btnNextFrame.disabled = false;
-      btnMarkTakeoff.disabled = false; btnMarkLanding.disabled = false;
-      timelineTitle.innerText = '⏱️ 影片時間軸 (支援滑桿拖曳與 +/- 逐格微調)';
-      timelineTitle.style.color = '#00e676';
+    function showTimelineControls() {
+      timelinePanel.style.display = 'flex';
       updateSliderProgress();
     }
     
-    function disableManualControls() {
-      timelinePanel.style.opacity = '0.4'; 
-      videoSlider.disabled = true; btnPlayToggle.disabled = true;
-      btnPrevFrame.disabled = true; btnNextFrame.disabled = true;
-      btnMarkTakeoff.disabled = true; btnMarkLanding.disabled = true;
-      timelineTitle.innerText = '⏱️ 影片時間軸 (請先匯入影片以解鎖)';
-      timelineTitle.style.color = '#ff9800';
-      videoSlider.style.background = '#444';
+    function hideTimelineControls() {
+      timelinePanel.style.display = 'none';
     }
 
     function togglePlayPause() {
@@ -350,7 +428,7 @@
       if (manualTakeoffTime !== null && manualLandingTime !== null) {
         let ft = Math.max(0, manualLandingTime - manualTakeoffTime);
         let h = (1 / 8) * GRAVITY * Math.pow(ft, 2) * 100; 
-        manualResultDisplay.innerHTML = `手動精確結果 ➔ 滯空: <span style="color:#fff">${ft.toFixed(3)}s</span> | 高度: <span style="font-size:22px; color:#ff9800">${h.toFixed(1)} cm</span>`;
+        manualResultDisplay.innerHTML = `手動精確結果 ➔ 滯空: <span style="color:#fff">${ft.toFixed(3)}s</span> | 高度: <span style="font-size:18px; color:#ff9800">${h.toFixed(1)} cm</span>`;
       }
     }
 
@@ -374,14 +452,16 @@
 
     function setCameraLayout() {
       const val = parseInt(resolutionSelect.value) || 720;
+      const isPortrait = window.innerHeight > window.innerWidth;
       if (val === 480) { reqWidth = 640; reqHeight = 480; videoContainer.style.aspectRatio = "4 / 3"; }
-      else if (val === 720) { reqWidth = 1280; reqHeight = 720; videoContainer.style.aspectRatio = "16 / 9"; }
-      else if (val === 1080) { reqWidth = 1920; reqHeight = 1080; videoContainer.style.aspectRatio = "16 / 9"; }
+      else if (val === 720) { reqWidth = 1280; reqHeight = 720; videoContainer.style.aspectRatio = isPortrait ? "4 / 3" : "16 / 9"; }
+      else if (val === 1080) { reqWidth = 1920; reqHeight = 1080; videoContainer.style.aspectRatio = isPortrait ? "4 / 3" : "16 / 9"; }
       canvasElement.width = reqWidth;
       canvasElement.height = reqHeight;
     }
 
-    resolutionSelect.addEventListener('change', (e) => { setCameraLayout(); if (isLiveMode) startWebcam(); });
+    resolutionSelect.addEventListener('change', () => { setCameraLayout(); if (isLiveMode) startWebcam(); });
+    window.addEventListener('resize', () => { if (isLiveMode) setCameraLayout(); });
 
     document.querySelectorAll('.mode-tab').forEach(tab => {
       tab.addEventListener('click', () => {
@@ -638,11 +718,12 @@
         canvasElement.width = uploadVideo.videoWidth || 1280;
         canvasElement.height = uploadVideo.videoHeight || 720;
         videoContainer.style.aspectRatio = `${canvasElement.width} / ${canvasElement.height}`;
+        videoContainer.style.maxHeight = '42vh';
 
         videoSlider.max = uploadVideo.duration;
         videoSlider.value = 0;
         videoTimeDisplay.innerText = '0.000s';
-        enableManualControls();
+        showTimelineControls();
         resetManualData();
 
         uploadVideo.currentTime = 0;
@@ -655,9 +736,10 @@
       uploadVideo.pause();
       isLiveMode = true;
       canvasElement.style.transform = (currentFacingMode === 'user') ? 'scaleX(-1)' : 'scaleX(1)';
-      flipCamBtn.style.display = 'block';
+      flipCamBtn.style.display = 'inline-block';
       camBtn.style.display = 'none';
-      disableManualControls();
+      videoContainer.style.maxHeight = '45vh';
+      hideTimelineControls();
       startBtn.innerText = `啟動 AI ${jumpMode} 測量`;
       startWebcam();
     });
@@ -713,7 +795,7 @@
     });
 
     canvasElement.style.transform = 'scaleX(1)';
-    disableManualControls();
+    hideTimelineControls();
     startWebcam();
   </script>
 </body>
