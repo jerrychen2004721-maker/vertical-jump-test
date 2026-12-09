@@ -19,7 +19,7 @@
 
     .container { position: relative; width: 100%; max-width: 640px; aspect-ratio: 16 / 9; border: 2px solid #333; border-radius: 8px; overflow: hidden; background-color: #000; transition: aspect-ratio 0.3s ease; cursor: pointer; }
     .hidden-video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-    canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); }
+    canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
     
     #countdown_overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 120px; font-weight: bold; color: white; text-shadow: 0px 0px 20px #ff3d00; display: none; z-index: 10; }
     #play_pause_overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 80px; color: rgba(255,255,255,0.7); display: none; z-index: 10; pointer-events: none;}
@@ -287,8 +287,17 @@
 
     function togglePlayPause() {
       if (isLiveMode) return;
-      if (uploadVideo.paused) { uploadVideo.play(); btnPlayToggle.innerText = '⏸️'; playPauseOverlay.style.display = 'none'; } 
-      else { uploadVideo.pause(); btnPlayToggle.innerText = '▶️'; playPauseOverlay.style.display = 'block'; setTimeout(()=>playPauseOverlay.style.display='none', 800); }
+      if (uploadVideo.paused) { 
+        uploadVideo.play(); 
+        btnPlayToggle.innerText = '⏸️'; 
+        playPauseOverlay.style.display = 'none'; 
+        requestAnimationFrame(processVideoLoop);
+      } else { 
+        uploadVideo.pause(); 
+        btnPlayToggle.innerText = '▶️'; 
+        playPauseOverlay.style.display = 'block'; 
+        setTimeout(() => playPauseOverlay.style.display = 'none', 800); 
+      }
     }
 
     videoContainer.addEventListener('click', togglePlayPause);
@@ -508,8 +517,9 @@
              canvasCtx.beginPath(); canvasCtx.moveTo(0, groundBaselineY * canvasElement.height); canvasCtx.lineTo(canvasElement.width, groundBaselineY * canvasElement.height);
              canvasCtx.strokeStyle = 'yellow'; canvasCtx.lineWidth = 2; canvasCtx.stroke();
            }
-           if (avgHipFlexion > takeoffMaxHipFlexion) takeoffMaxHipFlexion = avgHipFlexion; if (avgKneeFlexion > takeoffMaxKneeFlexion) takeoffMaxKneeFlexion = avgKneeFlexion;
            if (jumpMode === 'SJ' && avgKneeFlexion > takeoffMaxKneeFlexion + 5) { sjCounterMovement = true; }
+           if (avgHipFlexion > takeoffMaxHipFlexion) takeoffMaxHipFlexion = avgHipFlexion; 
+           if (avgKneeFlexion > takeoffMaxKneeFlexion) takeoffMaxKneeFlexion = avgKneeFlexion;
 
            if (currentFootY < (groundBaselineY - jumpThreshold)) {
               playBeep(800, 0.15, 'sine');
@@ -532,70 +542,179 @@
           }
         }
         else if (currentState === 'LANDING') {
-           if (avgHipFlexion > landingMaxHipFlexion) landingMaxHipFlexion = avgHipFlexion; if (avgKneeFlexion > landingMaxKneeFlexion) landingMaxKneeFlexion = avgKneeFlexion;
-           if (nowSec - landingStartTimestamp > 1.0 || (!isLiveMode && uploadVideo.ended)) { generateRecord(); currentState = 'IDLE'; actionPhaseText.innerText = '測量完成！'; if (!isLiveMode) { uploadVideo.pause(); btnPlayToggle.innerText = '▶️';} resetButtons(); }
+          if (avgHipFlexion > landingMaxHipFlexion) landingMaxHipFlexion = avgHipFlexion;
+          if (avgKneeFlexion > landingMaxKneeFlexion) landingMaxKneeFlexion = avgKneeFlexion;
+          
+          if (nowSec - landingStartTimestamp >= 0.6) {
+            generateRecord();
+            currentState = 'IDLE';
+            actionPhaseText.innerText = '測量完成！';
+            resetButtons();
+          }
         }
         prevFootY = currentFootY;
       }
       canvasCtx.restore();
     });
 
-    function resetButtons() { startBtn.innerText = isLiveMode ? `啟動 AI ${jumpMode} 測量` : '重啟影片 AI 分析'; startBtn.disabled = false; startBtn.classList.add('btn-ready'); }
+    function resetButtons() {
+      startBtn.disabled = false;
+      uploadBtn.disabled = false;
+      resolutionSelect.disabled = false;
+      startBtn.innerText = isLiveMode ? `啟動 AI ${jumpMode} 測量` : `啟動影片 AI 自動分析`;
+      if (isLiveMode) flipCamBtn.disabled = false;
+    }
 
     async function startWebcam() {
-      isLiveMode = true; camBtn.style.display = 'none'; flipCamBtn.style.display = 'block'; resolutionSelect.disabled = false; disableManualControls(); videoContainer.style.cursor = 'default';
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+      }
       setCameraLayout();
-      canvasElement.style.transform = currentFacingMode === 'user' ? 'scaleX(-1)' : 'scaleX(1)';
-      actionPhaseText.innerText = `相機請求中...`; startBtn.disabled = true;
-      if (currentStream) { currentStream.getTracks().forEach(track => track.stop()); webcamVideo.srcObject = null; }
-      
-      const constraints = { video: { facingMode: currentFacingMode, width: { ideal: reqWidth }, height: { ideal: reqHeight }, frameRate: { ideal: 60 } } };
-      try { currentStream = await navigator.mediaDevices.getUserMedia(constraints); } 
-      catch (err) { try { currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: currentFacingMode } }); } catch (fallbackErr) { actionPhaseText.innerText = '無法啟動相機權限'; return; } }
-      
-      if(currentStream) { webcamVideo.srcObject = currentStream; await webcamVideo.play(); actionPhaseText.innerText = `待機中 (${currentFacingMode === 'user' ? '前' : '後'}鏡頭)`; resetButtons(); processWebcamFrame(); }
+      try {
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: currentFacingMode,
+            width: { ideal: reqWidth },
+            height: { ideal: reqHeight }
+          },
+          audio: false
+        });
+        webcamVideo.srcObject = currentStream;
+        webcamVideo.onloadedmetadata = () => {
+          webcamVideo.play();
+          actionPhaseText.innerText = '相機就緒';
+          requestAnimationFrame(processVideoLoop);
+        };
+      } catch (err) {
+        console.error('無法啟動相機:', err);
+        actionPhaseText.innerText = '相機啟動失敗 (請確認權限或改用匯入影片)';
+      }
     }
-    
-    function processWebcamFrame() { if (!isLiveMode || webcamVideo.paused || webcamVideo.ended) return; pose.send({image: webcamVideo}).then(() => requestAnimationFrame(processWebcamFrame)).catch(() => requestAnimationFrame(processWebcamFrame)); }
-    startWebcam();
-    
-    flipCamBtn.addEventListener('click', () => { currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user'; startWebcam(); });
-    
-    camBtn.addEventListener('click', () => { 
-      uploadVideo.pause(); uploadVideo.removeAttribute('src'); uploadVideo.load();
-      currentState = 'IDLE'; startWebcam(); 
+
+    async function processVideoLoop() {
+      if (isLiveMode) {
+        if (webcamVideo.readyState >= 2) {
+          await pose.send({ image: webcamVideo });
+        }
+        requestAnimationFrame(processVideoLoop);
+      } else {
+        if (!uploadVideo.paused && !uploadVideo.ended) {
+          await pose.send({ image: uploadVideo });
+          requestAnimationFrame(processVideoLoop);
+        }
+      }
+    }
+
+    flipCamBtn.addEventListener('click', () => {
+      if (!isLiveMode || currentState !== 'IDLE') return;
+      currentFacingMode = (currentFacingMode === 'environment') ? 'user' : 'environment';
+      canvasElement.style.transform = (currentFacingMode === 'user') ? 'scaleX(-1)' : 'scaleX(1)';
+      startWebcam();
     });
-    
-    uploadBtn.addEventListener('click', () => { fileInput.click(); });
-    
+
+    uploadBtn.addEventListener('click', () => {
+      if (currentState !== 'IDLE') return;
+      fileInput.click();
+    });
+
     fileInput.addEventListener('change', (e) => {
-      const file = e.target.files[0]; if (!file) return;
-      isLiveMode = false; if (currentStream) { currentStream.getTracks().forEach(track => track.stop()); webcamVideo.srcObject = null; }
-      canvasElement.style.transform = 'scaleX(1)'; camBtn.style.display = 'block'; flipCamBtn.style.display = 'none'; resolutionSelect.disabled = true; videoContainer.style.cursor = 'pointer'; resetManualData();
-      actionPhaseText.innerText = '處理影片中...'; startBtn.disabled = true; uploadVideo.src = URL.createObjectURL(file); uploadVideo.load();
+      const file = e.target.files[0];
+      if (!file) return;
+
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+        currentStream = null;
+      }
+
+      isLiveMode = false;
+      canvasElement.style.transform = 'scaleX(1)';
+      flipCamBtn.style.display = 'none';
+      camBtn.style.display = 'inline-block';
+      startBtn.innerText = '啟動影片 AI 自動分析';
+
+      const fileURL = URL.createObjectURL(file);
+      uploadVideo.src = fileURL;
+      uploadVideo.onloadedmetadata = () => {
+        canvasElement.width = uploadVideo.videoWidth || 1280;
+        canvasElement.height = uploadVideo.videoHeight || 720;
+        videoContainer.style.aspectRatio = `${canvasElement.width} / ${canvasElement.height}`;
+
+        videoSlider.max = uploadVideo.duration;
+        videoSlider.value = 0;
+        videoTimeDisplay.innerText = '0.000s';
+        enableManualControls();
+        resetManualData();
+
+        uploadVideo.currentTime = 0;
+        actionPhaseText.innerText = '影片已載入';
+      };
     });
 
-    uploadVideo.addEventListener('loadeddata', () => {
-      if (!isLiveMode) { canvasElement.width = uploadVideo.videoWidth; canvasElement.height = uploadVideo.videoHeight; videoContainer.style.aspectRatio = `${uploadVideo.videoWidth} / ${uploadVideo.videoHeight}`; }
-      videoSlider.max = uploadVideo.duration; uploadVideo.currentTime = 0;
-      setTimeout(async () => { try { await pose.send({image: uploadVideo}); currentState = 'IDLE'; actionPhaseText.innerText = `影片已就緒，可微調影格或啟動AI`; resetButtons(); enableManualControls(); } catch(err) {} }, 500); 
+    camBtn.addEventListener('click', () => {
+      if (currentState !== 'IDLE') return;
+      uploadVideo.pause();
+      isLiveMode = true;
+      canvasElement.style.transform = (currentFacingMode === 'user') ? 'scaleX(-1)' : 'scaleX(1)';
+      flipCamBtn.style.display = 'block';
+      camBtn.style.display = 'none';
+      disableManualControls();
+      startBtn.innerText = `啟動 AI ${jumpMode} 測量`;
+      startWebcam();
     });
-
-    function processUploadFrame() { if (isLiveMode || uploadVideo.paused || uploadVideo.ended) return; pose.send({image: uploadVideo}).then(() => requestAnimationFrame(processUploadFrame)).catch(() => requestAnimationFrame(processUploadFrame)); }
-    uploadVideo.addEventListener('play', processUploadFrame);
 
     startBtn.addEventListener('click', () => {
-      initAudio(); 
       if (currentState !== 'IDLE') return;
+      initAudio();
+      startBtn.disabled = true;
+      uploadBtn.disabled = true;
+      flipCamBtn.disabled = true;
+      resolutionSelect.disabled = true;
+
       if (isLiveMode) {
-        currentState = 'COUNTDOWN'; startBtn.disabled = true; startBtn.innerText = '準備中...'; startBtn.classList.remove('btn-ready');
-        let count = 3; countdownOverlay.innerText = count; countdownOverlay.style.display = 'block'; playBeep(400, 0.1); 
-        const timer = setInterval(() => { count--; if (count > 0) { countdownOverlay.innerText = count; playBeep(400, 0.1); } else { clearInterval(timer); countdownOverlay.style.display = 'none'; playBeep(800, 0.3); groundBaselineY = null; boxBaselineY = null; currentState = 'CALIBRATING'; startBtn.innerText = 'AI 測量中...'; } }, 1000);
+        currentState = 'COUNTDOWN';
+        let count = 3;
+        countdownOverlay.innerText = count;
+        countdownOverlay.style.display = 'block';
+        actionPhaseText.innerText = '準備姿勢...';
+        playBeep(440, 0.15);
+
+        const timer = setInterval(() => {
+          count--;
+          if (count > 0) {
+            countdownOverlay.innerText = count;
+            playBeep(440, 0.15);
+          } else {
+            clearInterval(timer);
+            countdownOverlay.style.display = 'none';
+            playBeep(880, 0.3);
+            currentState = 'CALIBRATING';
+            actionPhaseText.innerText = '基準校正中...';
+          }
+        }, 1000);
       } else {
-        groundBaselineY = null; boxBaselineY = null; currentState = 'CALIBRATING';
-        startBtn.disabled = true; startBtn.innerText = 'AI 分析中...'; startBtn.classList.remove('btn-ready'); uploadVideo.currentTime = 0; uploadVideo.play(); btnPlayToggle.innerText = '⏸️';
+        if (uploadVideo.ended || uploadVideo.currentTime >= uploadVideo.duration - 0.05) {
+          uploadVideo.currentTime = 0;
+        }
+        currentState = 'CALIBRATING';
+        actionPhaseText.innerText = '分析影片中...';
+        uploadVideo.play();
+        btnPlayToggle.innerText = '⏸️';
+        requestAnimationFrame(processVideoLoop);
       }
     });
+
+    uploadVideo.addEventListener('ended', () => {
+      btnPlayToggle.innerText = '▶️';
+      if (currentState !== 'IDLE') {
+        currentState = 'IDLE';
+        actionPhaseText.innerText = '影片結束 (未偵測到完整跳躍)';
+        resetButtons();
+      }
+    });
+
+    canvasElement.style.transform = 'scaleX(1)';
+    disableManualControls();
+    startWebcam();
   </script>
 </body>
 </html>
